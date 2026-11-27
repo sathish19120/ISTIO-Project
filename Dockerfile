@@ -1,4 +1,6 @@
 FROM python:3.12-alpine
+RUN apk upgrade --no-cache krb5-libs
+
 WORKDIR /app
 COPY src/ /app/
 USER 10001:10001
