@@ -1,0 +1,25 @@
+rules:
+  - id: python-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: Avoid dynamic code execution in the application.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+  - id: python-shell-command
+    languages: [python]
+    severity: ERROR
+    message: Avoid shell=True; pass a fixed command argument list.
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+  - id: python-unsafe-pickle
+    languages: [python]
+    severity: ERROR
+    message: Do not deserialize untrusted pickle data.
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+  - id: python-disabled-tls-check
+    languages: [python]
+    severity: ERROR
+    message: Keep TLS certificate validation enabled.
+    pattern: requests.$FUNC(..., verify=False, ...)
