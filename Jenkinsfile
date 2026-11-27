@@ -44,7 +44,7 @@ pipeline {
     }
     stage('Publish verified image') {
       steps {
-        withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
+        withCredentials([usernamePassword(credentialsId: 'dockerhub-meshshop', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
           powershell '& ./ci/publish.ps1'
         }
       }
