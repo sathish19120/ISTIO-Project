@@ -9,7 +9,7 @@ pipeline {
   }
   triggers { pollSCM('H/5 * * * *') }
   parameters {
-    string(name: 'IMAGE_REPO', defaultValue: 'docker.io/YOUR_DOCKERHUB_USER/mesh-shop', description: 'Your public Docker Hub image repository')
+    string(name: 'IMAGE_REPO', defaultValue: 'docker.io/sathishsiddamsetty/mesh-shop', description: 'Your public Docker Hub image repository')
     string(name: 'KUBE_CONTEXT', defaultValue: 'docker-desktop', description: 'Exact learning-cluster context available in the kubeconfig credential')
     string(name: 'STATE_ROOT', defaultValue: 'C:/JenkinsData/meshshop', description: 'Persistent private state directory outside the workspace')
     string(name: 'PYTHON_BASE', defaultValue: 'python:3.12-alpine', description: 'Base image to scan; replace with a reviewed digest for reproducibility')
