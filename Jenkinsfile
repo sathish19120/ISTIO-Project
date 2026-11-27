@@ -18,11 +18,15 @@ pipeline {
   }
   stages {
     stage('Checkout GitHub') {
-      steps {
-        deleteDir()
-        checkout scm
-      }
+  steps {
+    deleteDir()
+    script {
+      def checkoutInfo = checkout scm
+      env.GIT_COMMIT = checkoutInfo.GIT_COMMIT
+      echo "Building commit: ${env.GIT_COMMIT}"
     }
+  }
+}
     stage('Check agent tools') {
       steps { powershell '& ./ci/preflight.ps1' }
     }
