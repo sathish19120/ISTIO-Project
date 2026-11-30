@@ -1,17 +1,22 @@
-. "$PSScriptRoot/common.ps1"
-
-$image = Read-Json 'reports/image.json'
-$auth = Join-Path ([IO.Path]::GetTempPath()) ("meshshop-auth-" + [guid]::NewGuid())
-New-Item -ItemType Directory $auth | Out-Null
-
-try {
-    $env:MESHSHOP_DOCKER_CONFIG = $auth
+$ErrorActionPreference = 'Stop'
 
 @'
+import json
 import os
 import pathlib
 import re
 import subprocess
+import tempfile
+
+reports = pathlib.Path("reports")
+image = json.loads(
+    (reports / "image.json").read_text(encoding="utf-8-sig")
+)
+
+tag = image.get("tag")
+revision = image.get("revision")
+if not isinstance(tag, str) or not tag or not revision:
+    raise SystemExit("reports/image.json is missing tag or revision.")
 
 token = pathlib.Path(os.environ["PAT_FILE"]).read_text(
     encoding="utf-8-sig"
@@ -20,54 +25,55 @@ token = pathlib.Path(os.environ["PAT_FILE"]).read_text(
 if not re.fullmatch(r"dckr_pat_[A-Za-z0-9_-]+", token):
     raise SystemExit("Invalid Docker Hub PAT file.")
 
-result = subprocess.run(
-    [
-        "docker",
-        "--config", os.environ["MESHSHOP_DOCKER_CONFIG"],
-        "login", "docker.io",
-        "--username", "sathishsiddamsetty",
-        "--password-stdin",
-    ],
-    input=token.encode("ascii"),
-)
+with tempfile.TemporaryDirectory(prefix="meshshop-auth-") as auth:
+    docker = ["docker", "--config", auth]
 
-raise SystemExit(result.returncode)
+    subprocess.run(
+        docker + [
+            "login", "docker.io",
+            "--username", "sathishsiddamsetty",
+            "--password-stdin",
+        ],
+        input=token.encode("ascii"),
+        check=True,
+    )
+
+    subprocess.run(docker + ["push", tag], check=True)
+    subprocess.run(docker + ["pull", tag], check=True)
+
+    inspected = json.loads(subprocess.check_output(
+        docker + ["image", "inspect", tag]
+    ))
+
+    repo = os.environ["IMAGE_REPO"].removeprefix("docker.io/")
+    pattern = re.compile(
+        r"(?:docker\.io/)?" + re.escape(repo) + r"@sha256:[a-f0-9]{64}"
+    )
+
+    digest = next(
+        (
+            entry
+            for entry in inspected[0].get("RepoDigests", [])
+            if pattern.fullmatch(entry)
+        ),
+        None,
+    )
+
+    if not digest:
+        raise SystemExit("No matching registry digest was found.")
+
+    (reports / "release-image.json").write_text(
+        json.dumps({
+            "image": digest,
+            "revision": revision,
+            "tag": tag,
+        }, indent=2),
+        encoding="utf-8",
+    )
+
+    print("Published verified image:", digest)
 '@ | python -
 
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Docker Hub login failed.'
-    }
-
-    Run docker @('--config', $auth, 'push', $image.tag)
-    Run docker @('--config', $auth, 'pull', $image.tag)
-
-        $digests = & docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' $image.tag
-
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Could not inspect the pushed image.'
-    }
-
-    $repo = $env:IMAGE_REPO -replace '^docker.io/', ''
-    $pattern = '^(docker.io/)?' + [regex]::Escape($repo) + '@sha256:[a-f0-9]{64}$'
-
-    $digest = $digests |
-        ForEach-Object { ([string]$_).Trim() } |
-        Where-Object { $_ -match $pattern } |
-        Select-Object -First 1
-
-    if (!$digest) {
-        throw 'No matching registry digest was found.'
-    }
-
-    $digest = [string]$digest
-
-    Save-Json (Join-Path (Get-Location).Path 'reports/release-image.json') @{
-        image    = $digest
-        revision = $image.revision
-        tag      = $image.tag
-    }
-}
-finally {
-    Remove-Item -Recurse -Force $auth -ErrorAction SilentlyContinue
-    Remove-Item Env:MESHSHOP_DOCKER_CONFIG -ErrorAction SilentlyContinue
+if ($LASTEXITCODE -ne 0) {
+    throw 'Image publishing failed. See the error above.'
 }
