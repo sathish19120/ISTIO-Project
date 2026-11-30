@@ -1,4 +1,4 @@
-"""Read-only shop demo. Routing, retries and faults belong to Istio, not this app."""
+"""Read-only shop demo with candidate failure modes for release testing."""
 import json
 import os
 import socket
@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 ROLE = os.getenv('APP_ROLE', 'payment')
 VERSION = os.getenv('APP_VERSION', 'v1')
 REVISION = os.getenv('BUILD_SHA', 'local')
+DEMO_FAILURE = os.getenv('DEMO_FAILURE_MODE', 'none')
 PORT = int(os.getenv('PORT', '8080'))
 PAYMENT_URL = os.getenv('PAYMENT_URL', 'http://payment:8080').rstrip('/')
 COUNTERS = OrderedDict()
@@ -98,6 +99,11 @@ class Handler(BaseHTTPRequestHandler):
         request_id = self.headers.get('x-request-id') or str(uuid.uuid4())
         attempt = 1
         status = 200
+        if VERSION == 'v2' and parsed.path == '/pay':
+            if DEMO_FAILURE == 'error':
+                status = 503
+            elif DEMO_FAILURE == 'slow':
+                time.sleep(3)
         if parsed.path == '/slow':
             time.sleep(3)
         elif parsed.path == '/flaky':
