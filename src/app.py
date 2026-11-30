@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 ROLE = os.getenv('APP_ROLE', 'payment')
 VERSION = os.getenv('APP_VERSION', 'v1')
+REVISION = os.getenv('BUILD_SHA', 'local')
 PORT = int(os.getenv('PORT', '8080'))
 PAYMENT_URL = os.getenv('PAYMENT_URL', 'http://payment:8080').rstrip('/')
 COUNTERS = OrderedDict()
@@ -103,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             key = query.get('key', [request_id])[0][:200]
             attempt = attempt_for(key)
             status = 503 if attempt <= 2 else 200
-        result = dict(service='payment', version=VERSION, pod=socket.gethostname(),
+        result = dict(service='payment', version=VERSION, revision=REVISION, pod=socket.gethostname(),
                       path=parsed.path, attempt=attempt, request_id=request_id,
                       message='Demo only. No payment was processed.',
                       received_canary=self.headers.get('x-canary'),
